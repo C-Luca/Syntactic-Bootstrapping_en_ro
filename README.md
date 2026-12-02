@@ -27,6 +27,7 @@ This repository contains the official dataset generation pipeline, lexical and p
 ├── .gitignore                       # Standard ignore rules
 ├── configs/
 │   ├── lexicon_en_ro.json           # Morphological paradigms, Wuggy B.3 pseudoverbs, controls, and noun sets
+│   ├── models.json                  # Model registry for run_inference.py
 │   └── templates_en_ro.json         # 48 parallel base items (24 EN + 24 RO), 4 shots/item, 2 eval pairs/item
 ├── plugins/
 │   └── orthographic_romanian/       # Custom Romanian Wuggy language plugin (BaseLanguagePlugin)
@@ -37,13 +38,21 @@ This repository contains the official dataset generation pipeline, lexical and p
 │   ├── generate_and_verify_pseudoverbs.py  # Wuggy candidate search + Zhu et al. (2026) Appendix B.3 filter
 │   ├── verify_tokenization.py       # Subword tokenization inspector (live HF AutoTokenizer + offline fallback)
 │   ├── generate_dataset.py          # Deterministic (seed=42) benchmark generator
+│   ├── run_inference.py             # Role 2: log-prob scoring of any HF causal LM -> results/
+│   ├── summarize_metrics.py         # Role 2: per-cell accuracies + 95% CIs -> results/*_metrics.csv
 │   └── validate_dataset.py          # Automated QA, factorial balance, mirror symmetry, and B.3 audit suite
-└── data/
-    ├── benchmark_main.jsonl         # Main novel-verb benchmark (15,840 rows: 10,560 4-shot + 5,280 1-shot)
-    ├── sanity_check.jsonl           # Real control verb ceiling dataset (2,112 rows)
-    ├── dataset_summary_stats.json   # Factorial summary statistics and cell counts
-    ├── pseudoverb_wuggy_audit.json  # Wuggy & Appendix B.3 audit report (legacy vs. certified v2.1 verbs)
-    └── tokenization_report.json     # Subword tokenization report across target multilingual models
+├── data/
+│   ├── benchmark_main.jsonl         # Main novel-verb benchmark (15,840 rows: 10,560 4-shot + 5,280 1-shot)
+│   ├── sanity_check.jsonl           # Real control verb ceiling dataset (2,112 rows)
+│   ├── dataset_summary_stats.json   # Factorial summary statistics and cell counts
+│   ├── pseudoverb_wuggy_audit.json  # Wuggy & Appendix B.3 audit report (legacy vs. certified v2.1 verbs)
+│   └── tokenization_report.json     # Subword tokenization report across target multilingual models
+├── notebooks/
+│   └── run_inference_colab.ipynb    # Role 2: run the inference pipeline on Colab
+└── results/                         # Role 2 outputs (see Section 7.4)
+    ├── <model>/                     # per-trial *_scores.csv + run *_meta.json, per dataset
+    ├── benchmark_main_metrics.csv
+    └── sanity_check_metrics.csv
 ```
 
 ---
@@ -197,7 +206,70 @@ To score an autoregressive language model on the benchmark:
 
 ---
 
-## 7. License & Acknowledgments
+## 7. Modeling & Inference (Role 2)
+
+### 7.1 Models
+
+All models are **base (pretrained) checkpoints** listed in [`configs/models.json`](configs/models.json): three families, each run at a small and a large size.
+
+| Key | HF id | Params | Precision | Romanian in training |
+|---|---|---|---|---|
+| `eurollm-1.7b` | `utter-project/EuroLLM-1.7B` | 1.7B | fp32 | Explicit target language (35 languages, all EU) |
+| `eurollm-9b` | `utter-project/EuroLLM-9B-2512` | 9.2B | bf16 | Same as above |
+| `salamandra-2b` | `BSC-LT/salamandra-2b` | 2.3B | fp32 | Explicit target language (35 European languages, balanced sampling) |
+| `salamandra-7b` | `BSC-LT/salamandra-7b` | 7.8B | bf16 | Same as above *(results pending)* |
+| `qwen3.5-2b` | `Qwen/Qwen3.5-2B-Base` | 2.3B | fp32 | Broad multilingual mix, English/Chinese dominant (contrast family) |
+| `qwen3.5-9b` | `Qwen/Qwen3.5-9B-Base` | 9.7B | bf16 | Same as above *(results pending)* |
+
+The exact model revision (commit hash) of every run is recorded in its `_meta.json`.
+
+### 7.2 Running
+
+```bash
+python scripts/run_inference.py --model eurollm-1.7b --data data/sanity_check.jsonl
+python scripts/run_inference.py --model eurollm-1.7b --data data/benchmark_main.jsonl
+python scripts/run_inference.py --model eurollm-9b --dtype bfloat16 --data data/benchmark_main.jsonl
+python scripts/summarize_metrics.py                 # -> results/benchmark_main_metrics.csv
+python scripts/summarize_metrics.py --dataset sanity_check
+```
+
+`--model` takes a key from `configs/models.json` or any Hugging Face id. Use `--limit 40` for a quick smoke test. On Colab, use [`notebooks/run_inference_colab.ipynb`](notebooks/run_inference_colab.ipynb).
+
+Our runs used an RTX 5060 Laptop GPU (8 GB); layers that do not fit on the GPU are kept in CPU RAM automatically. Runtime per model on `benchmark_main`: ~20–30 min for the 2B models, ~45–110 min for the 7–9B models.
+
+### 7.3 Method
+
+* **Scores.** For each candidate target $t$: $\text{lp\_sum} = \log P(t \mid \text{context})$, $\text{lp\_mean} = \text{lp\_sum}/T$, and the no-context score $\log P(t)$. $\text{PMI} = \log P(t\mid\text{context}) - \log P(t)$ is how much the context raised the target's probability. A trial is correct when the valid target beats the invalid one.
+* **Prefix.** Every sequence starts with the model's BOS token (`<|endoftext|>` for Qwen, which has no BOS), so the no-context score is conditioned on something.
+* **Target tokens.** The string `context_text + " " + target` is tokenized once and split at the boundary by character offsets, and the no-context baseline scores exactly the same token ids. For all models and all trials, the split decodes back to the original strings.
+* **Which accuracy to report.** Since dataset v2.0.0, mirror pairs make the no-context accuracy exactly 0.500 on `benchmark_main` (our runs confirm this). `correct_pmi` is still the most sensitive score, because it removes each target's a-priori probability trial by trial, while mirror pairs only cancel it on average. The sanity set uses real verbs and cannot be mirrored, so its raw accuracy still includes some prior.
+* **Precision.** The 2B models run in exact fp32. The 7–9B models need ~31–39 GB in fp32 and were run in bf16; in a 300-trial check, bf16 flipped 1–3% of decisions relative to fp32.
+* **Checks.** Scores match an independent `labels=` cross-entropy computation exactly, and batched scoring matches one-at-a-time scoring in fp32.
+
+### 7.4 Output files
+
+**Per-trial scores:** `results/<model>/<dataset>_scores.csv`, one row per trial: the 11 metadata columns of the input (`trial_id` … `eval_type`) plus:
+
+| Column | Meaning |
+|---|---|
+| `model`, `model_hf_id` | Model key / HF id |
+| `n_tok_valid`, `n_tok_invalid` | Number of target tokens |
+| `lp_{valid,invalid}_sum` | $\sum \log P(\text{target}\mid\text{context})$ |
+| `lp_{valid,invalid}_mean` | Same, divided by token count |
+| `null_{valid,invalid}_sum` | $\sum \log P(\text{target})$ with no context |
+| `pmi_{valid,invalid}` | `lp_sum - null_sum` |
+| `correct_sum`, `correct_mean`, `correct_pmi` | 1 if valid > invalid under that score |
+| `null_correct_sum`, `null_correct_mean` | Same decision with no context (the a-priori bias) |
+
+**Run metadata:** `results/<model>/<dataset>_meta.json` records the model revision, precision, a SHA-256 of the data file, the repo commit, library versions, device and runtime.
+
+**Metrics:** `results/<dataset>_metrics.csv` (from `scripts/summarize_metrics.py`) has one row per model × language × eval_type × condition × num_shots, plus pooled `all` levels, with n, every accuracy above and 95% Wilson confidence intervals. To load every model's per-trial scores at once: `from summarize_metrics import load_scores; df = load_scores("benchmark_main")` (run from `scripts/`).
+
+**Dataset version:** results were produced on dataset **v2.1.0** (Wuggy-certified pseudoverbs). `sanity_check.jsonl` has not changed since v2.0.0. Re-running the 2B models and EuroLLM-9B on v2.1.0 changed overall `correct_pmi` by at most ±0.02 relative to v2.0.0.
+
+---
+
+## 8. License & Acknowledgments
 
 This benchmark is released under the [MIT License](LICENSE).  
 Theoretical framework inspired by Gleitman (1990) and Zhu, McCoy & Frank (2026).

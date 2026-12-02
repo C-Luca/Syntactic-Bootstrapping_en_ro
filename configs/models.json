@@ -1,0 +1,41 @@
+{
+  "_comment": "Model registry for scripts/run_inference.py. All entries are BASE (pretrained, non-instruct) checkpoints, which is what log-probability scoring needs. 'tier' says where a model fits: 'local8gb' = runs in bf16 on an 8 GB GPU; 'large' = needs >=24 GB, or --load-in-4bit on 8 GB.",
+  "models": {
+    "eurollm-1.7b": {
+      "hf_id": "utter-project/EuroLLM-1.7B",
+      "tier": "local8gb",
+      "romanian": "explicit: one of 35 target languages; all EU languages in the training mix",
+      "notes": "EU-funded, built for EU languages. Main pick for training fairness between EN and RO."
+    },
+    "salamandra-2b": {
+      "hf_id": "BSC-LT/salamandra-2b",
+      "tier": "local8gb",
+      "romanian": "explicit: one of 35 European languages, with deliberately balanced sampling",
+      "notes": "BSC (Barcelona). Second EU-balanced model, from an independent lab and data pipeline."
+    },
+    "qwen3.5-2b": {
+      "hf_id": "Qwen/Qwen3.5-2B-Base",
+      "tier": "local8gb",
+      "romanian": "covered by a broad multilingual mix (200+ languages); English and Chinese dominant",
+      "notes": "Newest general-purpose family (Feb 2026). Contrast: strong model with an English/Chinese-heavy mix. Multimodal checkpoint; only the text tower is used."
+    },
+    "eurollm-9b": {
+      "hf_id": "utter-project/EuroLLM-9B-2512",
+      "tier": "large",
+      "romanian": "explicit (same 35 languages as EuroLLM-1.7B)",
+      "notes": "Scale check within one family (1.7B vs 9B). Use --load-in-4bit on an 8 GB GPU, or bf16 on Colab A100/L4."
+    },
+    "salamandra-7b": {
+      "hf_id": "BSC-LT/salamandra-7b",
+      "tier": "large",
+      "romanian": "explicit (same 35 European languages as salamandra-2b)",
+      "notes": "Scale check within the Salamandra family (2B vs 7B). bf16 + CPU offload on an 8 GB GPU."
+    },
+    "qwen3.5-9b": {
+      "hf_id": "Qwen/Qwen3.5-9B-Base",
+      "tier": "large",
+      "romanian": "broad multilingual mix",
+      "notes": "Scale check within the Qwen3.5 family (2B vs 9B). bf16 + CPU offload on an 8 GB GPU."
+    }
+  }
+}

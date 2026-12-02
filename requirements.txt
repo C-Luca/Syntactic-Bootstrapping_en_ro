@@ -9,11 +9,12 @@ Levenshtein>=0.25.0
 
 # Pretrained Language Models & Subword Tokenization (Person 1 & Person 2)
 torch>=2.2.0
-transformers>=4.40.0
+transformers>=5.0.0          # Qwen3.5 / recent architectures
 accelerate>=0.30.0
 sentencepiece>=0.2.0
 protobuf>=4.25.0
 huggingface-hub>=0.23.0
+bitsandbytes>=0.45.0         # optional: --load-in-4bit for 9B models on small GPUs
 
 # Statistical Modeling & Psycholinguistic Visualization (Person 3)
 scipy>=1.12.0

@@ -1,0 +1,15 @@
+{
+  "model_key": "eurollm-1.7b",
+  "hf_id": "utter-project/EuroLLM-1.7B",
+  "model_revision": "e00c97a9a389cc184174163cff4ba58facdb8e28",
+  "precision": "float32",
+  "prefix_token": "<s>",
+  "data_file": "sanity_check.jsonl",
+  "n_trials": 2112,
+  "n_unique_sequences": 4544,
+  "runtime_sec": 232.2,
+  "timestamp_utc": "2026-11-17T11:21:20+00:00",
+  "torch": "2.14.1+cu130",
+  "transformers": "5.22.2",
+  "device": "NVIDIA GeForce RTX 5060 Laptop GPU"
+}

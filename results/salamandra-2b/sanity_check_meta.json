@@ -1,0 +1,15 @@
+{
+  "model_key": "salamandra-2b",
+  "hf_id": "BSC-LT/salamandra-2b",
+  "model_revision": "f3a6092c93948fea08ab618388d7b78c40ad63df",
+  "precision": "float32",
+  "prefix_token": "<s>",
+  "data_file": "sanity_check.jsonl",
+  "n_trials": 2112,
+  "n_unique_sequences": 4544,
+  "runtime_sec": 271.1,
+  "timestamp_utc": "2026-11-17T11:50:36+00:00",
+  "torch": "2.14.1+cu130",
+  "transformers": "5.22.2",
+  "device": "NVIDIA GeForce RTX 5060 Laptop GPU"
+}
