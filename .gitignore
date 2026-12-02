@@ -36,3 +36,6 @@ tmp/
 # Obsolete results from earlier dataset versions (kept locally only)
 archive/
 results/log_*.txt
+# Checkpoints of interrupted inference runs
+results/**/*.partial.jsonl
+results/run_status.log

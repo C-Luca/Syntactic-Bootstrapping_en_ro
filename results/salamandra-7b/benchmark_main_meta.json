@@ -1,0 +1,18 @@
+{
+  "model_key": "salamandra-7b",
+  "hf_id": "BSC-LT/salamandra-7b",
+  "model_revision": "0f5fa8e72408190ff526e8917beda21b9da7764f",
+  "precision": "bfloat16",
+  "prefix_token": "<s>",
+  "data_file": "benchmark_main.jsonl",
+  "data_sha256": "3b24eb3565076b97688b818853ab6459b36442c060ad526b8066a0be448f2018",
+  "repo_commit": "dfb6a15123e9869a15718bad0f97e0c3cb5fc533",
+  "n_trials": 15840,
+  "n_unique_sequences": 32640,
+  "runtime_sec": 2031.7,
+  "timestamp_utc": "2026-12-02T11:50:23+00:00",
+  "torch": "2.14.1+cu130",
+  "transformers": "5.22.2",
+  "device": "NVIDIA GeForce RTX 5060 Laptop GPU",
+  "modules_offloaded_to_cpu": 29
+}

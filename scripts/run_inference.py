@@ -211,10 +211,39 @@ def score_batch(model, batch: list[tuple[tuple[int, ...], int]], pad_id: int, de
     return out
 
 
-def score_all(model, seqs: dict, batch_size: int, pad_id: int) -> dict:
+def load_checkpoint(path: Path, header: dict) -> dict:
+    """Scores saved by an interrupted run with the same model, precision and data."""
+    if not path.exists():
+        return {}
+    lines = path.read_text(encoding="utf-8").splitlines()
+    if not lines or json.loads(lines[0]) != header:
+        print(f"[INFO] Ignoring checkpoint from a different run: {path.name}")
+        return {}
+    done = {}
+    for line in lines[1:]:
+        try:
+            rec = json.loads(line)
+        except json.JSONDecodeError:  # the last line may be cut off by a crash
+            continue
+        done[tuple(int(x) for x in rec["k"].split())] = rec["s"]
+    print(f"[INFO] Resuming: {len(done)} sequences already scored in {path.name}")
+    return done
+
+
+def score_all(model, seqs: dict, batch_size: int, pad_id: int,
+              checkpoint: Path | None = None, header: dict | None = None) -> dict:
+    """Score every sequence. With `checkpoint`, each batch is appended to that file
+    as it finishes, and a restarted run skips sequences scored before the crash."""
     device = next(model.parameters()).device
-    items = sorted(seqs.items(), key=lambda kv: len(kv[0]), reverse=True)  # longest first: OOM shows up early
-    results: dict[tuple[int, ...], float] = {}
+    results: dict[tuple[int, ...], float] = load_checkpoint(checkpoint, header) if checkpoint else {}
+    ckpt = None
+    if checkpoint:
+        fresh = not results
+        ckpt = checkpoint.open("w" if fresh else "a", encoding="utf-8")
+        if fresh:
+            ckpt.write(json.dumps(header) + "\n")
+    todo = {k: v for k, v in seqs.items() if k not in results}
+    items = sorted(todo.items(), key=lambda kv: len(kv[0]), reverse=True)  # longest first: OOM shows up early
     bs = batch_size
     pbar = tqdm(total=len(items), desc="scoring", unit="seq")
     i = 0
@@ -231,9 +260,15 @@ def score_all(model, seqs: dict, batch_size: int, pad_id: int) -> dict:
             continue
         for (ids, _), s in zip(batch, scores):
             results[ids] = s
+        if ckpt:
+            ckpt.write("".join(json.dumps({"k": " ".join(map(str, ids)), "s": s}) + "\n"
+                               for (ids, _), s in zip(batch, scores)))
+            ckpt.flush()
         i += len(batch)
         pbar.update(len(batch))
     pbar.close()
+    if ckpt:
+        ckpt.close()
     return results
 
 
@@ -309,17 +344,20 @@ def main():
     prefix_id = prefix_token_id(tok)
     pad_id = tok.pad_token_id if tok.pad_token_id is not None else prefix_id
 
-    per_row, seqs = build_requests(rows, tok, prefix_id)
-    print(f"[INFO] {len(seqs)} unique sequences to score (incl. no-context baselines)")
-    scores = score_all(model, seqs, args.batch_size, pad_id)
-    recs = assemble_rows(rows, per_row, scores, model_key, hf_id)
-
     quant = "4bit" if args.load_in_4bit else "8bit" if args.load_in_8bit else args.dtype
     out_dir = args.out_dir / model_key
     out_dir.mkdir(parents=True, exist_ok=True)
     stem = args.data.stem + (f"_limit{args.limit}" if args.limit else "") + \
         (f"_{'-'.join(args.languages)}" if args.languages else "")
     out_csv = out_dir / f"{stem}_scores.csv"
+    checkpoint = out_dir / f"{stem}.partial.jsonl"
+    header = {"hf_id": hf_id, "revision": model_revision(hf_id), "precision": quant,
+              "data_sha256": file_sha256(args.data)}
+
+    per_row, seqs = build_requests(rows, tok, prefix_id)
+    print(f"[INFO] {len(seqs)} unique sequences to score (incl. no-context baselines)")
+    scores = score_all(model, seqs, args.batch_size, pad_id, checkpoint, header)
+    recs = assemble_rows(rows, per_row, scores, model_key, hf_id)
     with out_csv.open("w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=list(recs[0].keys()))
         w.writeheader()
@@ -345,6 +383,7 @@ def main():
             1 for d in (getattr(model, "hf_device_map", None) or {}).values() if d in ("cpu", "disk")),
     }
     (out_dir / f"{stem}_meta.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
+    checkpoint.unlink(missing_ok=True)  # the CSV now holds everything
     print(f"[DONE] {out_csv}  ({meta['runtime_sec']} s)")
     print_summary(recs)
 

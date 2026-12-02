@@ -217,9 +217,9 @@ All models are **base (pretrained) checkpoints** listed in [`configs/models.json
 | `eurollm-1.7b` | `utter-project/EuroLLM-1.7B` | 1.7B | fp32 | Explicit target language (35 languages, all EU) |
 | `eurollm-9b` | `utter-project/EuroLLM-9B-2512` | 9.2B | bf16 | Same as above |
 | `salamandra-2b` | `BSC-LT/salamandra-2b` | 2.3B | fp32 | Explicit target language (35 European languages, balanced sampling) |
-| `salamandra-7b` | `BSC-LT/salamandra-7b` | 7.8B | bf16 | Same as above *(results pending)* |
+| `salamandra-7b` | `BSC-LT/salamandra-7b` | 7.8B | bf16 | Same as above |
 | `qwen3.5-2b` | `Qwen/Qwen3.5-2B-Base` | 2.3B | fp32 | Broad multilingual mix, English/Chinese dominant (contrast family) |
-| `qwen3.5-9b` | `Qwen/Qwen3.5-9B-Base` | 9.7B | bf16 | Same as above *(results pending)* |
+| `qwen3.5-9b` | `Qwen/Qwen3.5-9B-Base` | 9.7B | bf16 | Same as above |
 
 The exact model revision (commit hash) of every run is recorded in its `_meta.json`.
 
@@ -265,7 +265,7 @@ Our runs used an RTX 5060 Laptop GPU (8 GB); layers that do not fit on the GPU a
 
 **Metrics:** `results/<dataset>_metrics.csv` (from `scripts/summarize_metrics.py`) has one row per model × language × eval_type × condition × num_shots, plus pooled `all` levels, with n, every accuracy above and 95% Wilson confidence intervals. To load every model's per-trial scores at once: `from summarize_metrics import load_scores; df = load_scores("benchmark_main")` (run from `scripts/`).
 
-**Dataset version:** results were produced on dataset **v2.1.0** (Wuggy-certified pseudoverbs). `sanity_check.jsonl` has not changed since v2.0.0. Re-running the 2B models and EuroLLM-9B on v2.1.0 changed overall `correct_pmi` by at most ±0.02 relative to v2.0.0.
+**Dataset version:** results were produced on dataset **v2.1.0** (Wuggy-certified pseudoverbs). `sanity_check.jsonl` has not changed since v2.0.0. Re-running the 2B models and EuroLLM-9B on v2.1.0 (Salamandra-7B and Qwen3.5-9B were only run on v2.1.0) changed overall `correct_pmi` by at most ±0.02 relative to v2.0.0.
 
 ---
 

@@ -1,0 +1,18 @@
+{
+  "model_key": "qwen3.5-9b",
+  "hf_id": "Qwen/Qwen3.5-9B-Base",
+  "model_revision": "68c46c4b3498877f3ef123c856ecfde50c39f404",
+  "precision": "bfloat16",
+  "prefix_token": "<|endoftext|>",
+  "data_file": "benchmark_main.jsonl",
+  "data_sha256": "3b24eb3565076b97688b818853ab6459b36442c060ad526b8066a0be448f2018",
+  "repo_commit": "dfb6a15123e9869a15718bad0f97e0c3cb5fc533",
+  "n_trials": 15840,
+  "n_unique_sequences": 32640,
+  "runtime_sec": 6185.5,
+  "timestamp_utc": "2026-12-02T13:47:06+00:00",
+  "torch": "2.14.1+cu130",
+  "transformers": "5.22.2",
+  "device": "NVIDIA GeForce RTX 5060 Laptop GPU",
+  "modules_offloaded_to_cpu": 30
+}
