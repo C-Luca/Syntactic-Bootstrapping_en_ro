@@ -1,0 +1,18 @@
+{
+  "model": "gemini-decision-1",
+  "pack_mode": "context",
+  "thinking_level": null,
+  "prompt_version": "v1.0",
+  "data_file": "sanity_check.jsonl",
+  "data_sha256": "d87f0e9b94af17df86a74b1dd74db387227b54c59b6b834f497c218f36d97074",
+  "repo_commit": "99c826df1c996a756edca54a264a3a70ff89e226",
+  "n_trials_target": 2112,
+  "n_trials_completed": 2112,
+  "completed_all": true,
+  "n_requests_planned": 1040,
+  "total_input_tokens": 289055,
+  "total_output_tokens": 0,
+  "total_thought_tokens": 0,
+  "runtime_sec": 368.7,
+  "timestamp_utc": "2026-12-05T15:09:20+00:00"
+}
